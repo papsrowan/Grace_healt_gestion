@@ -1,0 +1,347 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  RECEPTION
+  SPECIALIST
+  CASHIER
+  STOCK_MANAGER
+}
+
+enum Gender {
+  MALE
+  FEMALE
+}
+
+enum VisitType {
+  CONSULTATION
+  DIRECT_PURCHASE
+}
+
+enum VisitStatus {
+  WAITING_CONSULTATION
+  IN_CONSULTATION
+  WAITING_PAYMENT
+  COMPLETED
+  CANCELLED
+}
+
+enum PrescriptionPriority {
+  ESSENTIAL
+  COMPLEMENTARY
+}
+
+enum StockMovementType {
+  RESTOCK_SHINEWAY
+  SALE_OUT
+  ADJUSTMENT
+  RETURN
+  EXPIRED
+}
+
+enum SupplierOrderStatus {
+  ORDERED
+  RECEIVED
+  CANCELLED
+}
+
+enum InvoiceStatus {
+  UNPAID
+  PARTIAL
+  PAID
+  CANCELLED
+}
+
+enum InvoiceItemType {
+  CARNET
+  PRODUCT
+}
+
+enum PaymentMethod {
+  CASH
+  ORANGE_MONEY
+  MTN_MOMO
+  BANK_TRANSFER
+}
+
+model ClinicSettings {
+  id                 String   @id @default("default")
+  clinicName         String   @default("Grace Health")
+  partnerName        String   @default("Shineway (Shinny)")
+  tagline            String   @default("Centre de Santé & Bien-être Holistique")
+  city               String   @default("Douala, Cameroun")
+  address            String   @default("Avenue de Gaulle, Bonapriso — Douala")
+  phone              String   @default("+237 699 42 18 05")
+  email              String   @default("contact@gracehealth-douala.cm")
+  taxId              String   @default("NIU M042618920411K")
+  defaultCarnetPrice Int      @default(2000)
+  currency           String   @default("FCFA")
+  invoiceFooter      String   @default("Merci de votre confiance. Les produits Shineway prescrits font l'objet d'un suivi personnalisé au centre Grace Health Douala.")
+  updatedAt          DateTime @updatedAt
+}
+
+model User {
+  id           String   @id @default(cuid())
+  fullName     String
+  email        String   @unique
+  passwordHash String
+  role         Role
+  specialty    String?
+  phone        String?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  checkedInVisits Visit[]         @relation("VisitCheckedInBy")
+  consultations   Consultation[]  @relation("ConsultationSpecialist")
+  payments        Payment[]       @relation("PaymentReceivedBy")
+  stockMovements  StockMovement[] @relation("StockMovementBy")
+  supplierOrders  SupplierOrder[] @relation("SupplierOrderBy")
+}
+
+model Patient {
+  id           String    @id @default(cuid())
+  carnetNumber String    @unique
+  firstName    String
+  lastName     String
+  gender       Gender
+  dateOfBirth  DateTime?
+  phone        String
+  quarter      String?
+  address      String?
+  bloodGroup   String?
+  allergies    String?
+  notes        String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  visits        Visit[]
+  consultations Consultation[]
+  invoices      Invoice[]
+
+  @@index([phone])
+  @@index([lastName, firstName])
+}
+
+model Visit {
+  id              String      @id @default(cuid())
+  visitCode       String      @unique
+  patientId       String
+  patient         Patient     @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  visitType       VisitType
+  status          VisitStatus @default(WAITING_CONSULTATION)
+  carnetPurchased Boolean     @default(false)
+  carnetFee       Int         @default(0)
+  reason          String?
+  checkedInById   String?
+  checkedInBy     User?       @relation("VisitCheckedInBy", fields: [checkedInById], references: [id])
+  checkedInAt     DateTime    @default(now())
+  completedAt     DateTime?
+  updatedAt       DateTime    @updatedAt
+
+  consultation Consultation?
+  invoice      Invoice?
+
+  @@index([status, checkedInAt])
+  @@index([patientId])
+}
+
+model Consultation {
+  id                  String    @id @default(cuid())
+  visitId             String    @unique
+  visit               Visit     @relation(fields: [visitId], references: [id], onDelete: Cascade)
+  patientId           String
+  patient             Patient   @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  specialistId        String
+  specialist          User      @relation("ConsultationSpecialist", fields: [specialistId], references: [id])
+
+  // Constantes vitales
+  bloodPressureSys    Int?
+  bloodPressureDia    Int?
+  weightKg            Float?
+  heightCm            Float?
+  bmi                 Float?
+  temperatureC        Float?
+  heartRateBpm        Int?
+  bloodSugar          Float?
+  oxygenSat           Int?
+
+  // Analyse machine corporelle (JSON: Array<{ system, status, score, findings }>)
+  bodySystemsAnalysis Json      @default("[]")
+  machineSummary      String?
+  diagnosis           String?
+  clinicalNotes       String?
+  recommendations     String?
+
+  // Rapport importé depuis la machine (PDF / Image)
+  reportFileUrl       String?
+  reportFileName      String?
+  reportFileType      String?
+
+  startedAt           DateTime  @default(now())
+  completedAt         DateTime?
+  updatedAt           DateTime  @updatedAt
+
+  prescriptions       PrescriptionItem[]
+
+  @@index([patientId, startedAt])
+  @@index([specialistId])
+}
+
+model Product {
+  id            String    @id @default(cuid())
+  sku           String    @unique
+  name          String
+  category      String
+  supplier      String    @default("Shineway (Shinny)")
+  description   String?
+  unit          String    @default("Boîte")
+  purchasePrice Int
+  sellingPrice  Int
+  stockQuantity Int       @default(0)
+  minStockLevel Int       @default(10)
+  batchNumber   String?
+  expiryDate    DateTime?
+  isActive      Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  prescriptionItems  PrescriptionItem[]
+  invoiceItems       InvoiceItem[]
+  stockMovements     StockMovement[]
+  supplierOrderItems SupplierOrderItem[]
+
+  @@index([category])
+  @@index([stockQuantity])
+}
+
+model PrescriptionItem {
+  id                 String               @id @default(cuid())
+  consultationId     String
+  consultation       Consultation         @relation(fields: [consultationId], references: [id], onDelete: Cascade)
+  productId          String
+  product            Product              @relation(fields: [productId], references: [id])
+  quantityPrescribed Int                  @default(1)
+  dosage             String
+  durationDays       Int?
+  priority           PrescriptionPriority @default(ESSENTIAL)
+  instructions       String?
+  createdAt          DateTime             @default(now())
+
+  invoiceItems       InvoiceItem[]
+
+  @@index([consultationId])
+  @@index([productId])
+}
+
+model StockMovement {
+  id            String            @id @default(cuid())
+  productId     String
+  product       Product           @relation(fields: [productId], references: [id], onDelete: Cascade)
+  type          StockMovementType
+  quantityDelta Int
+  stockAfter    Int
+  reference     String?
+  notes         String?
+  performedById String?
+  performedBy   User?             @relation("StockMovementBy", fields: [performedById], references: [id])
+  createdAt     DateTime          @default(now())
+
+  @@index([productId, createdAt])
+  @@index([type, createdAt])
+}
+
+model SupplierOrder {
+  id           String              @id @default(cuid())
+  orderNumber  String              @unique
+  supplierName String              @default("Shineway (Shinny)")
+  status       SupplierOrderStatus @default(RECEIVED)
+  totalCost    Int                 @default(0)
+  notes        String?
+  receivedById String?
+  receivedBy   User?               @relation("SupplierOrderBy", fields: [receivedById], references: [id])
+  receivedAt   DateTime            @default(now())
+  createdAt    DateTime            @default(now())
+
+  items        SupplierOrderItem[]
+}
+
+model SupplierOrderItem {
+  id              String        @id @default(cuid())
+  supplierOrderId String
+  supplierOrder   SupplierOrder @relation(fields: [supplierOrderId], references: [id], onDelete: Cascade)
+  productId       String
+  product         Product       @relation(fields: [productId], references: [id])
+  quantity        Int
+  unitCost        Int
+  batchNumber     String?
+  expiryDate      DateTime?
+}
+
+model Invoice {
+  id            String        @id @default(cuid())
+  invoiceNumber String        @unique
+  patientId     String
+  patient       Patient       @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  visitId       String?       @unique
+  visit         Visit?        @relation(fields: [visitId], references: [id], onDelete: SetNull)
+  status        InvoiceStatus @default(UNPAID)
+  subtotal      Int           @default(0)
+  discount      Int           @default(0)
+  totalAmount   Int           @default(0)
+  amountPaid    Int           @default(0)
+  balanceDue    Int           @default(0)
+  isDeferred    Boolean       @default(false)
+  dueDate       DateTime?
+  creditNotes   String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  items         InvoiceItem[]
+  payments      Payment[]
+
+  @@index([status, dueDate])
+  @@index([patientId, createdAt])
+}
+
+model InvoiceItem {
+  id                 String            @id @default(cuid())
+  invoiceId          String
+  invoice            Invoice           @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  itemType           InvoiceItemType
+  productId          String?
+  product            Product?          @relation(fields: [productId], references: [id], onDelete: SetNull)
+  prescriptionItemId String?
+  prescriptionItem   PrescriptionItem? @relation(fields: [prescriptionItemId], references: [id], onDelete: SetNull)
+  label              String
+  quantity           Int               @default(1)
+  unitPrice          Int
+  totalPrice         Int
+
+  @@index([invoiceId])
+  @@index([prescriptionItemId])
+}
+
+model Payment {
+  id            String        @id @default(cuid())
+  receiptNumber String        @unique
+  invoiceId     String
+  invoice       Invoice       @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  amount        Int
+  method        PaymentMethod @default(CASH)
+  reference     String?
+  notes         String?
+  receivedById  String?
+  receivedBy    User?         @relation("PaymentReceivedBy", fields: [receivedById], references: [id])
+  paidAt        DateTime      @default(now())
+
+  @@index([invoiceId, paidAt])
+  @@index([paidAt])
+}

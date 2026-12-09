@@ -1,0 +1,23 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: grace_health_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-grace_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-grace_health_2026}
+      POSTGRES_DB: ${POSTGRES_DB:-grace_health}
+      TZ: Africa/Douala
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - grace_health_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-grace_admin} -d ${POSTGRES_DB:-grace_health}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  grace_health_pgdata:
+    driver: local
