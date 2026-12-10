@@ -11,15 +11,15 @@ services:
     image: postgres:16-alpine
     container_name: grace-health-db
     restart: unless-stopped
+    env_file:
+      - path: .env.production
+        required: false
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-grace_health}
-      POSTGRES_USER: ${POSTGRES_USER:-grace_admin}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-grace_prod_secure_pass_2026}
-      TZ: ${TZ:-Africa/Douala}
+      TZ: Africa/Douala
     volumes:
       - db-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-grace_admin} -d ${POSTGRES_DB:-grace_health}"]
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -42,12 +42,10 @@ services:
       NODE_ENV: production
       PORT: 3000
       HOSTNAME: 0.0.0.0
-      TZ: ${TZ:-Africa/Douala}
-      AUTO_SEED: ${AUTO_SEED:-true}
-      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      TZ: Africa/Douala
       UPLOAD_DIR: /app/uploads
-      # DATABASE_URL interne vers le conteneur 'db' (port interne 5432 sans conflit hôte)
-      DATABASE_URL: postgresql://${POSTGRES_USER:-grace_admin}:${POSTGRES_PASSWORD:-grace_prod_secure_pass_2026}@db:5432/${POSTGRES_DB:-grace_health}?schema=public
+      POSTGRES_HOST: db
+      POSTGRES_PORT: 5432
     depends_on:
       db:
         condition: service_healthy
@@ -83,13 +81,12 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    env_file:
+      - path: .env.production
+        required: false
     environment:
       POSTGRES_HOST: db
-      POSTGRES_USER: ${POSTGRES_USER:-grace_admin}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-grace_prod_secure_pass_2026}
-      POSTGRES_DB: ${POSTGRES_DB:-grace_health}
-      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
-      TZ: ${TZ:-Africa/Douala}
+      TZ: Africa/Douala
     volumes:
       - pg-backups:/backups
       - ./scripts/backup-db.sh:/usr/local/bin/backup-db.sh:ro
