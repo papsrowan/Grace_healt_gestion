@@ -42,7 +42,11 @@ export async function GET() {
         patient: {
           select: { id: true, firstName: true, lastName: true, carnetNumber: true, phone: true },
         },
-        items: true,
+        items: {
+          include: {
+            product: { select: { purchasePrice: true } },
+          },
+        },
       },
       orderBy: { createdAt: "desc" },
     }),
@@ -92,7 +96,26 @@ export async function GET() {
   };
 
   // Finances globales
+  const grossRevenue = invoices.reduce((sum, i) => sum + i.subtotal, 0);
+  const totalDiscounts = invoices.reduce((sum, i) => sum + i.discount, 0);
   const totalInvoiced = invoices.reduce((sum, i) => sum + i.totalAmount, 0);
+  const netRevenue = totalInvoiced;
+  const totalCostOfGoodsSold = invoices.reduce(
+    (sum, inv) =>
+      sum +
+      inv.items.reduce(
+        (itemSum, item) =>
+          itemSum +
+          (item.itemType === "PRODUCT"
+            ? item.quantity * (item.product?.purchasePrice ?? 0)
+            : 0),
+        0
+      ),
+    0
+  );
+  const netMargin = Math.max(0, netRevenue - totalCostOfGoodsSold);
+  const netMarginRate =
+    netRevenue > 0 ? Math.round((netMargin / netRevenue) * 100) : 0;
   const totalCollected = invoices.reduce((sum, i) => sum + i.amountPaid, 0);
   const totalReceivables = invoices.reduce((sum, i) => sum + i.balanceDue, 0);
   const overdueInvoices = invoices.filter(
@@ -221,6 +244,11 @@ export async function GET() {
     sidebarCounts,
     kpis: {
       totalPatients,
+      grossRevenue,
+      totalDiscounts,
+      netRevenue,
+      netMargin,
+      netMarginRate,
       totalInvoiced,
       totalCollected,
       totalReceivables,

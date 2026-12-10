@@ -18,6 +18,7 @@ import {
 } from "recharts";
 import {
   TrendingUp,
+  Banknote,
   Clock,
   Activity,
   Package,
@@ -52,6 +53,11 @@ interface DashboardData {
   };
   kpis: {
     totalPatients: number;
+    grossRevenue: number;
+    totalDiscounts: number;
+    netRevenue: number;
+    netMargin: number;
+    netMarginRate: number;
     totalInvoiced: number;
     totalCollected: number;
     totalReceivables: number;
@@ -263,7 +269,32 @@ export default function ExecutiveDashboardPage() {
       </div>
 
       {/* Grille KPIs Financiers & Opérationnels */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+        <Card className="p-5 border-[#c5dfd2] bg-gradient-to-br from-white to-[#f3faf6]">
+          <div className="flex items-start justify-between">
+            <p className="text-xs font-semibold text-[#0b4f3a]">
+              Chiffre d&apos;Affaires Net
+            </p>
+            <div className="w-9 h-9 rounded-xl bg-[#0b4f3a] text-white flex items-center justify-center shadow-xs">
+              <Banknote className="w-4 h-4" />
+            </div>
+          </div>
+          <p className="text-2xl font-extrabold font-mono text-[#0b1815] mt-2 tracking-tight">
+            {formatFCFA(kpis.netRevenue)}
+          </p>
+          <div className="mt-3 pt-3 border-t border-[#dfece6] flex items-center justify-between text-[11px] gap-2">
+            <span className="text-[#5d736c] truncate">
+              Marge :{" "}
+              <span className="font-mono font-semibold text-[#0b4f3a]">
+                {formatFCFA(kpis.netMargin)}
+              </span>
+            </span>
+            <span className="font-mono font-bold text-[#0b4f3a] shrink-0">
+              {kpis.netMarginRate}%
+            </span>
+          </div>
+        </Card>
+
         <Card className="p-5">
           <div className="flex items-start justify-between">
             <p className="text-xs font-semibold text-[#5d736c]">
