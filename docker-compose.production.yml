@@ -36,7 +36,8 @@ services:
     container_name: grace-health-app
     restart: unless-stopped
     env_file:
-      - .env.production
+      - path: .env.production
+        required: false
     environment:
       NODE_ENV: production
       PORT: 3000
