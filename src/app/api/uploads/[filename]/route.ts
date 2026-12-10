@@ -12,7 +12,9 @@ export async function GET(
 
   const { filename } = await context.params;
   const safeName = path.basename(filename);
-  const fullPath = path.join(process.cwd(), "uploads", "reports", safeName);
+  const baseUploadDir =
+    process.env.UPLOAD_DIR || path.join(process.cwd(), "uploads");
+  const fullPath = path.join(baseUploadDir, "reports", safeName);
 
   try {
     const buffer = await readFile(fullPath);

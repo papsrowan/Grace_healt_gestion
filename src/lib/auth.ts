@@ -105,7 +105,9 @@ export function attachSessionCookie(response: NextResponse, token: string) {
   response.cookies.set(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    // En HTTP sans domaine/SSL (ex: http://IP_VPS:3006), laisser COOKIE_SECURE=false.
+    // Passer COOKIE_SECURE=true dès que HTTPS (Let's Encrypt) est activé.
+    secure: process.env.COOKIE_SECURE === "true",
     path: "/",
     maxAge: 60 * 60 * 24,
   });

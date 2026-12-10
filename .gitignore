@@ -33,3 +33,6 @@ next-env.d.ts
 
 # uploaded machine reports
 /uploads/
+
+# compiled docker seed artifact
+/prisma/seed.js

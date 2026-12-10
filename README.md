@@ -39,3 +39,16 @@ Application accessible sur : http://localhost:3000
 | Spécialiste Machine | `specialiste@gracehealth.cm` |
 | Caisse & Facturation | `caisse@gracehealth.cm` |
 | Gestionnaire Stock Shineway | `stock@gracehealth.cm` |
+
+## Déploiement VPS (Sans Nom de Domaine)
+
+Configuration calquée sur le déploiement multi-apps Docker (`Dockerfile` standalone + `docker-compose.production.yml` + `scripts/docker-entrypoint.sh`) :
+
+```bash
+cp .env.production.example .env.production
+# Modifiez POSTGRES_PASSWORD et JWT_SECRET dans .env.production
+sudo ufw allow 3006/tcp
+docker compose --env-file .env.production -f docker-compose.production.yml up -d --build
+```
+
+Accès immédiat : `http://IP_DU_VPS:3006` (voir le guide détaillé dans `docs/DEPLOYMENT.md`).

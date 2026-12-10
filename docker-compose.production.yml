@@ -1,0 +1,112 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# docker-compose.production.yml — Grace Health 360° (Douala)
+# Services: PostgreSQL 16 + Application Next.js Standalone (+ Backup optionnel)
+# Calqué sur l'architecture multi-apps VPS (sans conflit de port PostgreSQL)
+# ─────────────────────────────────────────────────────────────────────────────
+
+services:
+
+  # ── Base de données PostgreSQL 16 (réseau interne uniquement) ────────────────
+  db:
+    image: postgres:16-alpine
+    container_name: grace-health-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-grace_health}
+      POSTGRES_USER: ${POSTGRES_USER:-grace_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-grace_prod_secure_pass_2026}
+      TZ: ${TZ:-Africa/Douala}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-grace_admin} -d ${POSTGRES_DB:-grace_health}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - grace-health-net
+
+  # ── Application Next.js (Grace Health 360°) ──────────────────────────────────
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runner
+    image: grace-health:latest
+    container_name: grace-health-app
+    restart: unless-stopped
+    env_file:
+      - .env.production
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      HOSTNAME: 0.0.0.0
+      TZ: ${TZ:-Africa/Douala}
+      AUTO_SEED: ${AUTO_SEED:-true}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      UPLOAD_DIR: /app/uploads
+      # DATABASE_URL interne vers le conteneur 'db' (port interne 5432 sans conflit hôte)
+      DATABASE_URL: postgresql://${POSTGRES_USER:-grace_admin}:${POSTGRES_PASSWORD:-grace_prod_secure_pass_2026}@db:5432/${POSTGRES_DB:-grace_health}?schema=public
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      # Accès direct sans nom de domaine : http://IP_DU_VPS:3006
+      # Si vous placez Nginx sur l'hôte devant, mettez APP_BIND_HOST=127.0.0.1 dans .env.production
+      - "${APP_BIND_HOST:-0.0.0.0}:${APP_PORT:-3006}:3000"
+    volumes:
+      - app-uploads:/app/uploads
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    networks:
+      - grace-health-net
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 1G
+        reservations:
+          cpus: '0.25'
+          memory: 512M
+
+  # ── Sauvegarde quotidienne automatique (activer avec --profile backup) ───────
+  db-backup:
+    profiles: ["backup"]
+    image: postgres:16-alpine
+    container_name: grace-health-db-backup
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_USER: ${POSTGRES_USER:-grace_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-grace_prod_secure_pass_2026}
+      POSTGRES_DB: ${POSTGRES_DB:-grace_health}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
+      TZ: ${TZ:-Africa/Douala}
+    volumes:
+      - pg-backups:/backups
+      - ./scripts/backup-db.sh:/usr/local/bin/backup-db.sh:ro
+    entrypoint: ["/bin/sh", "-c", "sed 's/\\r$//' /usr/local/bin/backup-db.sh > /tmp/backup.sh && chmod +x /tmp/backup.sh && echo '0 2 * * * /tmp/backup.sh >> /var/log/backup.log 2>&1' | crontab - && crond -f -l 2"]
+    networks:
+      - grace-health-net
+
+# ─────────────────────────────────────────────────────────────────────────────
+# VOLUMES & RÉSEAU ISOLÉS
+# ─────────────────────────────────────────────────────────────────────────────
+volumes:
+  db-data:
+    name: grace_health_prod_db_data
+  app-uploads:
+    name: grace_health_prod_app_uploads
+  pg-backups:
+    name: grace_health_prod_pg_backups
+
+networks:
+  grace-health-net:
+    driver: bridge

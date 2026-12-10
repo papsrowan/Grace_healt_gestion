@@ -49,7 +49,9 @@ export async function POST(request: Request) {
     };
 
     const filename = `rapport-${Date.now()}-${crypto.randomBytes(6).toString("hex")}${extMap[file.type]}`;
-    const uploadDir = path.join(process.cwd(), "uploads", "reports");
+    const baseUploadDir =
+      process.env.UPLOAD_DIR || path.join(process.cwd(), "uploads");
+    const uploadDir = path.join(baseUploadDir, "reports");
     await mkdir(uploadDir, { recursive: true });
 
     const buffer = Buffer.from(await file.arrayBuffer());
